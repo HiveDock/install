@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>安装蜂巢 · HiveDock</title>
+<link rel="stylesheet" href="style.css">
+<header><div><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ffc53e" d="M18 1 33 9v18l-15 8-15-8V9Z"/><path fill="none" stroke="currentColor" stroke-width="3" d="M12 11v14m12-14v14M12 18h12"/></svg>蜂巢 HiveDock</div><a href="https://github.com/HiveDock/install">GitHub ↗</a></header>
+<main>
+<section>
+<p class="cap">绿联 UGOS Pro　/　塔嗒家庭视频库</p>
+<h1>在家里的 NAS 上<br>搭好视频库。</h1>
+<p>视频、学习记录和家庭资料保存在你选择的目录。局域网内就能使用，外出观看可单独配置蒲公英。</p>
+<ol>
+<li><b>准备存储</b>在绿联应用中心安装 Docker。创建单独的空目录，别选已有的视频库。</li>
+<li><b>部署项目</b>在 Docker → 项目 → 创建，粘贴生成的配置。已有蜂巢请从应用中心获取升级配置。</li>
+<li><b>登录并扫码</b>从 NAS 文件管理器打开「网页证书指纹.txt」，核对浏览器证书后再登录。创建家庭后，在家长后台生成二维码。</li>
+</ol>
+<a href="https://support.ugnas.com/knowledgecenter/detail/article/zh-CN/411">绿联图文教程 ↗</a>
+</section>
+<form id="install">
+<h2>生成部署配置</h2>
+<p id="status" role="status">正在检查正式发行版…</p>
+<div id="row">
+<label>NAS 内网 IP<input id="ip" required placeholder="例如 192.168.1.20" autocomplete="off"></label>
+<label>HTTPS 端口<input id="port" required value="8643" inputmode="numeric"></label>
+</div>
+<label>专用数据目录<input id="root" value="/volume1/docker/HiveDockData" required></label>
+<p>请核实实际存储卷，限制目录访问权限。地址与路径仅在此浏览器内处理。</p>
+<label class="flex"><input type="checkbox" id="empty" required>确认是独立空目录，已检查端口没有被占用</label>
+<details><summary>使用已下载的版本清单</summary>
+<label>选择 release.json<input id="file" type="file" accept=".json"></label>
+<label class="flex"><input type="checkbox" id="offline">已校验并导入同版离线镜像</label>
+</details>
+<button id="generate" disabled>生成配置</button>
+<p id="error" role="alert"></p>
+<div id="result" hidden><label>Compose 配置<textarea id="yaml" readonly rows="7"></textarea></label>
+<button type="button" id="copy">复制配置</button><p id="endpoint"></p></div>
+</form>
+</main>
+<footer>支持 ARM64 与 x86-64 · <a href="https://github.com/HiveDock/install/tree/main/skills/install-hivedock">AI 安装 Skill</a> · <a href="https://github.com/HiveDock/install/releases">版本与离线下载</a></footer>
+<script type="module" src="page.mjs"></script>
+</html>

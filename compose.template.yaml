@@ -1,0 +1,149 @@
+# HiveDock UGOS Pro. Keep the original storage root and project on every upgrade.
+x-common: &base
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: {driver: json-file, options: {max-size: "4m", max-file: "3"}}
+  mem_limit: 384m
+  cpus: 1
+  pids_limit: 100
+x-public: &public
+  HIVE_PUBLIC: "1"
+  HIVE_V3: "1"
+  LAN_IP: "@IP@"
+  LAN_PORT: "@PORT@"
+  DATA_ROOT: "@ROOT@"
+  HIVE_MANAGED_APPS: babyvideo
+  MEDIA_SEED_REQUIRED: "1"
+services:
+  init:
+    <<: *base
+    image: "@CORE@"
+    restart: "no"
+    network_mode: none
+    command: [init]
+    environment: *public
+    volumes:
+      - "@ROOT@:/target"
+      - "ipc:/run/babyvideo-inbox"
+  db:
+    networks: [private]
+    <<: *base
+    image: "@POSTGRES@"
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_USER: hive
+      POSTGRES_PASSWORD_FILE: /secrets/db
+    volumes:
+      - "@ROOT@/platform/database:/var/lib/postgresql/data"
+      - "@ROOT@/platform/config/postgres:/secrets:ro"
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U hive"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  api:
+    <<: *base
+    image: "@CORE@"
+    command: [api]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=2)"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+    networks: [private, media]
+    depends_on:
+      db: {condition: service_healthy}
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    environment:
+      <<: *public
+      GATEWAY_IMAGE: "@GATEWAY@"
+    volumes:
+      - "@ROOT@/platform/config/core:/secrets:ro"
+      - "@ROOT@/platform/queue:/queue"
+      - "@ROOT@/platform/state:/reports/babyvideo:ro"
+      - "@ROOT@/platform/pairing:/pairing"
+      - "@ROOT@/gateway/config:/gateway"
+      - "bridge:/hive/babyvideo:ro"
+  backup:
+    networks: [private]
+    <<: *base
+    image: "@CORE@"
+    command: [backup]
+    depends_on:
+      api: {condition: service_healthy}
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    volumes:
+      - "@ROOT@/platform/config/backup:/secrets:ro"
+      - "@ROOT@/platform/backups:/backup"
+  video:
+    <<: *base
+    image: "@MEDIA@"
+    command: [runner]
+    depends_on:
+      init: {condition: service_completed_successfully}
+    networks: [media]
+    mem_limit: 1024m
+    cpus: 2
+    cap_drop: [ALL]
+    cap_add: [SETUID,SETGID,CHOWN,KILL,DAC_OVERRIDE]
+    read_only: true
+    tmpfs: ["/tmp:size=96m,mode=1777"]
+    environment:
+      <<: *public
+      APP: babyvideo
+      HIVE_BRIDGE: "1"
+      HIVE_REQUIRE_ENGINE: "1"
+      READER_REQUIRED: "1"
+      CHECK_READER: "1"
+      MEDIA_SEED: /seed
+      MEDIA_VAULT: /snapshots
+      BABYVIDEO_DATA: /data
+      BABYVIDEO_PAIRING_DIR: /pairing
+      BABYVIDEO_PUBLIC_URL: "https://@IP@:@PORT@"
+      BABYVIDEO_SETUP_FILE: /settings/setup
+      HIVEDOCK_WORKER_GID: "999"
+    volumes:
+      - "@ROOT@/platform/config/video:/settings:ro"
+      - "@ROOT@/platform/pairing:/pairing:ro"
+      - "@ROOT@/platform/state:/state"
+      - "@ROOT@/platform/queue:/queue:ro"
+      - "@ROOT@/apps/babyvideo:/data"
+      - "@ROOT@/apps/babyvideo/backups:/snapshots"
+      - "bridge:/hive/babyvideo"
+      - "ipc:/run/babyvideo-inbox:ro"
+  reader:
+    <<: *base
+    image: "@MEDIA@"
+    command: [reader]
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    cap_add: [SETUID, SETGID]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 96m
+    depends_on:
+      init: {condition: service_completed_successfully}
+    volumes:
+      - "@ROOT@/platform/state:/state:ro"
+      - "@ROOT@/apps/babyvideo/incoming:/inbox:ro"
+      - "ipc:/run/babyvideo-inbox"
+  web:
+    <<: *base
+    image: "@WEB@"
+    networks: [private, media]
+    depends_on: [api,video]
+    ports: ["@IP@:@PORT@:8643"]
+    volumes:
+      - "@ROOT@/platform/certificates:/cert:ro"
+networks:
+  private: {internal: true}
+  media: {}
+volumes:
+  ipc: {}
+  bridge: {}

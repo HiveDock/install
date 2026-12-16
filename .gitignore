@@ -1,0 +1,9 @@
+.env*
+*.key
+*.pem
+*.cer
+*.p12
+*.tar*
+*.hive
+node_modules/
+.DS_Store
