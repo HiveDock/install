@@ -1,0 +1,66 @@
+name: Publish signed HiveDock images
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Signed prerelease tag. Leave empty for tests and GHCR login only.'
+        type: string
+        default: ''
+        required: false
+
+permissions: {}
+concurrency:
+  group: hivedock-ghcr
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'HiveDock/install' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && github.event.release.prerelease))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      DOCKER_CONFIG: /home/runner/hivedock-login
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Test installer and publication checks
+        run: |
+          node --test tests/*.mjs
+          docker buildx version
+      - name: Download only the signed publication and offline archives
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/publish-images.mjs tag "$TAG"
+          test "$(gh release view "$TAG" --json isPrerelease,isDraft --jq '.isPrerelease and (.isDraft | not)')" = true
+          gh release download "$TAG" -p publication.json -D "$RUNNER_TEMP/input"
+          node scripts/publish-images.mjs signature "$TAG" "$RUNNER_TEMP/input"
+          gh release download "$TAG" -p hivedock-arm64.tar -p hivedock-amd64.tar -D "$RUNNER_TEMP/input"
+      - name: Authenticate to GHCR with the temporary job token
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -m 700 "$DOCKER_CONFIG"
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Verify both archives and publish four multi-platform images
+        if: env.TAG != ''
+        run: node scripts/publish-images.mjs publish "$TAG" "$RUNNER_TEMP/input"
+      - name: Sign out
+        if: always()
+        run: docker logout ghcr.io

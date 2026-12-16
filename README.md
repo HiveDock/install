@@ -29,4 +29,8 @@
 
 > 请按照 https://github.com/HiveDock/install 中的安装 Skill，帮我在绿联 NAS 上部署蜂巢和塔嗒家庭视频库，完成存储、数据库和连接检查。保留已有数据，需要登录第三方账号时由我本人操作。
 
-仓库仅包含部署入口和客户端配置工具。安装器使用 Node.js 22 或更新版本运行 `node --test tests/*.mjs` 验证。
+仓库包含部署入口、配置工具和镜像发布工作流。安装器使用 Node.js 22 或更新版本运行 `node --test tests/*.mjs` 验证。
+
+## 镜像发布
+
+[GitHub Actions](https://github.com/HiveDock/install/actions/workflows/publish-images.yml) 在预发行版首次公开时校验签名和两种架构的离线归档，自动推送蜂巢的四个多架构镜像。预发行版只供验证。安装请以安装页验签通过的正式版为准。普通用户无需运行工作流或提供 GitHub 凭据。
