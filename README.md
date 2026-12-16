@@ -2,7 +2,9 @@
 
 [打开安装页面](https://hivedock.github.io/install/) · [查看发行版](https://github.com/HiveDock/install/releases) · [AI 安装 Skill](skills/install-hivedock/SKILL.md)
 
-**目前处于安装预览阶段。** 在首个正式版发布前，生成器会保持关闭。仓库里的模板无法单独安装。不要自行补写镜像地址或使用第三方打包。
+**[打开公开预览版安装页](https://hivedock.github.io/install/?channel=preview)** · [下载预览版离线文件](https://github.com/HiveDock/install/releases/tag/v3.1.3-app.1.0.3)
+
+预览版仅用于独立空目录、测试账号与测试视频。请勿覆盖已有家庭库或接入家庭网关。首次安装为蜂巢 3.1.3 和塔嗒 1.0.3，登录蜂巢应用中心可检查并安装 1.0.4。两版业务功能相同，用于验证在线更新和数据保留。安装及更新均无需 GitHub 账号。默认入口保留给正式版，首次正式发布前不会生成配置。
 
 ## 安装塔嗒家庭视频库
 
@@ -22,7 +24,7 @@
 ## 更新与备份
 
 - 在应用中心检查版本并确认更新。已入队时等到完成或失败再操作。底座更新请先保存旧项目配置并核查备份，下载新配置后在**原项目**编辑并重新部署。不要删除项目、清理卷或同时启动两套服务。
-- 离线安装请从同一正式发行版下载 `install.html`、`release.json` 和 `hivedock-arm64.tar` 或 `hivedock-amd64.tar`。电脑断网后在新版 Chrome 或 Edge 打开 install.html，展开「使用已下载的版本清单」，依次选择清单和镜像包。确认校验通过且架构正确，在绿联 Docker 导入这个镜像包，然后勾选离线配置。检查不通过请勿导入。离线更新塔嗒时在发布中心选择同版同架构的 `babyvideo-架构.hive` 和 `order-架构.json`。
+- 离线安装请从同一通道的同一发行版下载 `install.html`、`release.json` 和 `hivedock-arm64.tar` 或 `hivedock-amd64.tar`。电脑断网后在新版 Chrome 或 Edge 打开 install.html，展开「使用已下载的版本清单」，依次选择清单和镜像包。确认校验通过且架构正确，在绿联 Docker 导入这个镜像包，然后勾选离线配置。检查不通过请勿导入。离线更新塔嗒时在发布中心选择同版同架构的 `babyvideo-架构.hive` 和 `order-架构.json`。预览版文件名包含版本号，例如 `babyvideo-1.0.4-arm64.hive` 和 `order-1.0.4-arm64.json`。
 - 定期备份整个数据目录，包含平台、证书、数据库、原视频、封面及网关身份。数据库请使用一致性备份或在安全停机后复制。升级快照不含原片。恢复前先保留现有资料，验证空目录还原。不要把备份、配置或真实日志提交到 GitHub。
 
 ## 使用 AI 帮我安装
@@ -35,4 +37,4 @@
 
 ## 镜像发布
 
-[GitHub Actions](https://github.com/HiveDock/install/actions/workflows/publish-images.yml) 在预发行版首次公开时校验签名和两种架构的离线归档，自动推送蜂巢的四个多架构镜像及同版本 PostgreSQL 16 Alpine 镜像。在线安装只需访问 GHCR。离线归档保留 PostgreSQL 官方标签。预发行版只供验证。安装请以安装页验签通过的正式版为准。普通用户无需运行工作流或提供 GitHub 凭据。
+[GitHub Actions](https://github.com/HiveDock/install/actions/workflows/publish-images.yml) 在预发行版首次公开时校验签名和两种架构的离线归档，自动推送蜂巢的四个多架构镜像及同版本 PostgreSQL 16 Alpine 镜像。在线安装从 GitHub Pages 获取签名清单，从 GHCR 拉取镜像。应用升级还需要连接 GitHub Releases。离线归档保留 PostgreSQL 官方标签。正式家庭库请等安装页验签通过的正式版。普通用户无需运行工作流或提供 GitHub 凭据。
