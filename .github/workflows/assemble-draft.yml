@@ -1,0 +1,46 @@
+name: Assemble signed offline archives in a draft
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing signed prerelease draft with split archives'
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: hivedock-ghcr
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.repository == 'HiveDock/install' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Check the draft and download only the signed input and transfer parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/publish-images.mjs tag "$TAG"
+          test "$(gh release view "$TAG" --json isPrerelease,isDraft --jq '.isPrerelease and .isDraft')" = true
+          gh release download "$TAG" -p publication.json -D "$RUNNER_TEMP/input"
+          node scripts/publish-images.mjs signature "$TAG" "$RUNNER_TEMP/input"
+          gh release download "$TAG" -p hivedock-layout.json -p 'hivedock-arm64.part-???' -p 'hivedock-amd64.part-???' -D "$RUNNER_TEMP/input"
+      - name: Rebuild and validate both complete offline files
+        run: node scripts/assemble.mjs "$RUNNER_TEMP/input" "$TAG"
+      - name: Add only the two verified archives without replacing any existing asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh release view "$TAG" --json isPrerelease,isDraft --jq '.isPrerelease and .isDraft')" = true
+          gh release upload "$TAG" "$RUNNER_TEMP/input/hivedock-arm64.tar" "$RUNNER_TEMP/input/hivedock-amd64.tar"
