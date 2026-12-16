@@ -46,7 +46,7 @@ test('绿联新装和离线配置只启动常驻服务，存储检查通过后�
     assert.deepEqual([...services.matchAll(/^  (\w+):$/gm)].map(m=>m[1]),['storage','db','api','backup','video','reader','web'])
     assert.doesNotMatch(text,/service_completed_successfully|restart: "no"|command: \[init\]|qa-check|sleep infinity/)
     const storage=services.split('\n  db:')[0]
-    for (const value of ['network_mode: none', 'command: [storage]', 'HIVE_REQUIRE_INSTALLED: "0"', 'read_only: true','/health/ready','tmpfs:', 'healthcheck:']) assert.ok(storage.includes(value))
+    for (const value of ['network_mode: none', 'command: [storage]', 'HIVE_REQUIRE_INSTALLED: "0"', 'read_only: true','/health/ready','tmpfs:', 'healthcheck:', "os.chdir('/target')", 'os.path.isdir(p)', 'not os.path.islink(p)']) assert.ok(storage.includes(value))
     for (const name of ['db','video','reader']) {
       const spec=services.split('\n  '+name+':\n')[1].split(/\n  \w+:/)[0]
       assert.match(spec,/storage: \{condition: service_healthy\}/)

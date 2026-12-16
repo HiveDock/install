@@ -28,7 +28,17 @@ services:
       <<: *public
       HIVE_REQUIRE_INSTALLED: "0"
     healthcheck:
-      test: ["CMD", "python", "-c", "import time,sys; sys.exit(not 0 <= time.monotonic() - float(open('/health/ready').read()) < 45)"]
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import os, sys, time
+          os.chdir('/target')
+          paths = ['platform', 'platform/database', 'apps', 'apps/babyvideo']
+          paths += ['apps/babyvideo/' + name for name in ('database', 'incoming', 'media', 'covers', 'tmp', 'backups')]
+          fresh = 0 <= time.monotonic() - float(open('/health/ready').read()) < 45
+          sys.exit(not (fresh and all(os.path.isdir(p) and not os.path.islink(p) for p in paths)))
       interval: 5s
       timeout: 3s
       retries: 3
