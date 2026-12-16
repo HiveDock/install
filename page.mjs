@@ -1,15 +1,46 @@
-import {verify,render} from './install.mjs'
+import {verify,render,offlineArchive} from './install.mjs'
 const el=id=>document.getElementById(id)
-let release, request=0
+let release, request=0, audit=0
+function resetArchive(){
+  audit++
+  el('offline').checked=false
+  el('offline').disabled=true
+  el('audit').textContent=''
+  el('result').hidden=true
+  el('yaml').value=''
+}
+el('archive').onchange=async()=>{
+  resetArchive()
+  const ticket=audit
+  const file=el('archive').files[0]
+  if(!file || !release)return
+  el('audit').textContent='正在本机计算 SHA-256…'
+  try{
+    if(!Object.values(release.offline || {}).some(a=>a.size===file.size))
+      throw Error('文件大小与签名清单不匹配，请勿导入')
+    const hash=await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    if(ticket!==audit)return
+    const digest=Array.from(new Uint8Array(hash), x=>x.toString(16).padStart(2,'0')).join('')
+    const arch=offlineArchive(release,file.size,digest)
+    el('audit').textContent='镜像校验通过 · '+(arch==='arm64'?'ARM64':'x86-64')+'。请核对 NAS 架构后导入。'
+    el('offline').disabled=false
+  }catch(error){
+    if(ticket===audit)el('audit').textContent=error.message
+  }
+}
 async function load(get){
   const id=++request
   release=null
+  resetArchive()
+  el('archive').value=''
+  el('archive').disabled=true
   el('result').hidden=true
   el('generate').disabled=true
   try{
     const data=await verify(await get())
     if(id!==request)return
     release=data
+    el('archive').disabled=false
     el('status').textContent='正式版 '+data.platform+' · 签名已验证'
     el('generate').disabled=false
   }catch{
@@ -22,6 +53,7 @@ el('install').onsubmit=e=>{
   e.preventDefault()
   el('error').textContent=''
   try{
+    if (el('offline').required && !el('offline').checked) throw Error('请先核对归档并确认已导入镜像')
     const ip=el('ip').value, port=el('port').value
     el('yaml').value=render(release,ip,el('root').value,port,el('offline').checked)
     el('result').hidden=false

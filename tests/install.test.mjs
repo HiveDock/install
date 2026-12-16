@@ -28,3 +28,13 @@ test('跨语言清单签名与篡改',async()=>{
 test('离线也拒绝 latest',()=>{
   assert.throws(()=>render({...doc,images:{...images,WEB:images.WEB.replace(':1.0.0@',':latest@')}},'10.1.1.1','/volume1/test','8643',true))
 })
+
+test('限制离线归档大小、摘要、架构及文件名',async()=>{
+  const {offlineArchive}=await import('../install.mjs')
+  const sha256='d'.repeat(64)
+  const manifest={offline:{amd64:{name:'hivedock-amd64.tar',sha256,size:21}}}
+  assert.equal(offlineArchive(manifest,21,sha256),'amd64')
+  assert.throws(()=>offlineArchive(manifest,31,sha256))
+  assert.throws(()=>offlineArchive(manifest,21,'c'.repeat(64)))
+  assert.throws(()=>offlineArchive({offline:{arm64:manifest.offline.amd64}},21,sha256))
+})

@@ -30,7 +30,9 @@
 <label class="flex"><input type="checkbox" id="empty" required>确认是独立空目录，已检查端口没有被占用</label>
 <details><summary>使用已下载的版本清单</summary>
 <label>选择 release.json<input id="file" type="file" accept=".json"></label>
-<label class="flex"><input type="checkbox" id="offline">已校验并导入同版离线镜像</label>
+<label>核对离线镜像包（仅在本机读取）<input id="archive" type="file" accept=".tar" disabled></label>
+<p id="audit" role="status"></p>
+<label class="flex"><input type="checkbox" id="offline" disabled>已将核对通过的镜像导入绿联 Docker，使用离线配置</label>
 </details>
 <button id="generate" disabled>生成配置</button>
 <p id="error" role="alert"></p>

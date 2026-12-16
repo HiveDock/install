@@ -34,3 +34,12 @@ export function render(doc, ip, root, port='8643', offline=false) {
   if (offline) text=text.replace('x-common: &base','x-common: &base\n  pull_policy: never')
   return text.replaceAll('@ROOT@',root).replaceAll('@IP@',ip).replaceAll('@PORT@',port)
 }
+
+export function offlineArchive(release, size, digest) {
+  for (const arch of ['arm64', 'amd64']) {
+    const expected=release.offline?.[arch]
+    if (expected?.name==='hivedock-'+arch+'.tar' && size>0 && expected.size===size &&
+        /^[a-f0-9]{64}$/.test(digest) && expected.sha256===digest) return arch
+  }
+  throw Error('镜像文件与签名清单不匹配，请勿导入')
+}
