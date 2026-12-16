@@ -5,13 +5,16 @@ export function canonical(obj) {
   if (!obj || typeof obj !== 'object') return JSON.stringify(obj)
   return '{' + Object.keys(obj).sort().map(k => JSON.stringify(k) + ':' + canonical(obj[k])).join(',') + '}'
 }
-export async function verify(message, pub=key) {
+export async function verify(message, pub=key, channel="stable") {
   const {release,signature} = message
-  if (!/^[a-f0-9]{128}$/.test(signature) || release.format!==1 || release.channel!=='stable')
-    throw Error('未找到正式发行清单')
+  if (!/^[a-f0-9]{128}$/.test(signature) || release.format!==1 || !['stable','preview'].includes(channel) ||
+      release.channel!==channel || release.kind==='app-update')
+    throw Error('未找到对应通道的安装清单')
   const verifier = await crypto.subtle.importKey('raw', hex(pub), 'Ed25519', false, ['verify'])
   if (!await crypto.subtle.verify('Ed25519',verifier,hex(signature),new TextEncoder().encode(canonical(release))))
     throw Error('版本签名校验失败')
+  if (channel==='preview' && !release.compose.includes('HIVE_RELEASE_CHANNEL: "preview"'))
+    throw Error('预览通道与部署配置不匹配')
   return release
 }
 export function render(doc, ip, root, port='8643', offline=false) {

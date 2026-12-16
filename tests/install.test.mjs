@@ -53,3 +53,17 @@ test('绿联新装和离线配置只启动常驻服务，存储检查通过后�
     }
   }
 })
+
+test('公开预览需显式选择，禁止跨通道和用更新清单安装',async()=>{
+  const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify'])
+  const pub=Buffer.from(await crypto.subtle.exportKey('raw',keys.publicKey)).toString('hex')
+  const sign=async release=>({release,signature:Buffer.from(await crypto.subtle.sign(
+    'Ed25519',keys.privateKey,new TextEncoder().encode(canonical(release)))).toString('hex')})
+  const preview={...doc,channel:'preview',compose:compose.replace('HIVE_RELEASE_CHANNEL: "stable"','HIVE_RELEASE_CHANNEL: "preview"')}
+  const message=await sign(preview)
+  await assert.rejects(verify(message,pub))
+  await assert.rejects(verify(await sign(doc),pub,'preview'))
+  await assert.rejects(verify(await sign({...preview,compose}),pub,'preview'))
+  await assert.rejects(verify(await sign({...preview,kind:'app-update'}),pub,'preview'))
+  assert.deepEqual(await verify(message,pub,'preview'),preview)
+})

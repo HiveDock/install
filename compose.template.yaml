@@ -8,6 +8,7 @@ x-common: &base
   pids_limit: 100
 x-public: &public
   HIVE_PUBLIC: "1"
+  HIVE_RELEASE_CHANNEL: "stable"
   HIVE_V3: "1"
   LAN_IP: "@IP@"
   LAN_PORT: "@PORT@"

@@ -1,5 +1,11 @@
 import {verify,render,offlineArchive} from './install.mjs'
 const el=id=>document.getElementById(id)
+const preview=new URLSearchParams(location.search).get('channel')==='preview'
+if (preview) {
+  el('status').textContent='正在验证公开预览版…'
+  el('notice').hidden=false
+  el('root').value='/volume1/docker/HiveDockPreview'
+}
 let release, request=0, audit=0
 function resetArchive(){
   audit++
@@ -37,14 +43,14 @@ async function load(get){
   el('result').hidden=true
   el('generate').disabled=true
   try{
-    const data=await verify(await get())
+    const data=await verify(await get(),undefined,preview?'preview':'stable')
     if(id!==request)return
     release=data
     el('archive').disabled=false
-    el('status').textContent='正式版 '+data.platform+' · 签名已验证'
+    el('status').textContent=(preview?'公开预览版 ':'正式版 ')+data.platform+' · 签名已验证'
     el('generate').disabled=false
   }catch{
-    if(id===request)el('status').textContent='暂未取得可验证的正式版。请查看发行页，或选择离线清单。'
+    if(id===request)el('status').textContent=preview?'暂未取得可验证的预览版，请稍后重试。':'暂未取得可验证的正式版。请查看发行页，或选择离线清单。'
   }
 }
 el('file').onchange=()=>load(async()=>JSON.parse(await el('file').files[0].text()))
@@ -64,4 +70,4 @@ el('copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(el('yaml').value);el('copy').textContent='已复制'}
   catch{el('yaml').select();el('error').textContent='请手动复制选中的配置。'}
 }
-load(async()=> (await fetch('./release.json',{cache:'no-store'})).json())
+load(async()=> (await fetch(preview?'./preview.json':'./release.json',{cache:'no-store'})).json())
