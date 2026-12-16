@@ -38,3 +38,18 @@ test('限制离线归档大小、摘要、架构及文件名',async()=>{
   assert.throws(()=>offlineArchive(manifest,21,'c'.repeat(64)))
   assert.throws(()=>offlineArchive({offline:{arm64:manifest.offline.amd64}},21,sha256))
 })
+
+test('绿联新装和离线配置只启动常驻服务，存储检查通过后才启动使用数据的容器',()=>{
+  for (const offline of [false,true]) {
+    const text=render(doc,'192.168.1.5','/volume2/家庭 资料/蜂巢','8643',offline)
+    const services=text.split('\nservices:\n')[1].split('\nnetworks:\n')[0]
+    assert.deepEqual([...services.matchAll(/^  (\w+):$/gm)].map(m=>m[1]),['storage','db','api','backup','video','reader','web'])
+    assert.doesNotMatch(text,/service_completed_successfully|restart: "no"|command: \[init\]|qa-check|sleep infinity/)
+    const storage=services.split('\n  db:')[0]
+    for (const value of ['network_mode: none', 'command: [storage]', 'HIVE_REQUIRE_INSTALLED: "0"', 'read_only: true','/health/ready','tmpfs:', 'healthcheck:']) assert.ok(storage.includes(value))
+    for (const name of ['db','video','reader']) {
+      const spec=services.split('\n  '+name+':\n')[1].split(/\n  \w+:/)[0]
+      assert.match(spec,/storage: \{condition: service_healthy\}/)
+    }
+  }
+})

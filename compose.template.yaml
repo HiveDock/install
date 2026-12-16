@@ -15,13 +15,24 @@ x-public: &public
   HIVE_MANAGED_APPS: babyvideo
   MEDIA_SEED_REQUIRED: "1"
 services:
-  init:
+  storage:
     <<: *base
     image: "@CORE@"
-    restart: "no"
     network_mode: none
-    command: [init]
-    environment: *public
+    command: [storage]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    tmpfs: ["/health:size=1m,mode=1777"]
+    environment:
+      <<: *public
+      HIVE_REQUIRE_INSTALLED: "0"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import time,sys; sys.exit(not 0 <= time.monotonic() - float(open('/health/ready').read()) < 45)"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
     volumes:
       - "@ROOT@:/target"
       - "ipc:/run/babyvideo-inbox"
@@ -30,7 +41,7 @@ services:
     <<: *base
     image: "@POSTGRES@"
     depends_on:
-      init: {condition: service_completed_successfully}
+      storage: {condition: service_healthy}
     environment:
       POSTGRES_USER: hive
       POSTGRES_PASSWORD_FILE: /secrets/db
@@ -85,7 +96,7 @@ services:
     image: "@MEDIA@"
     command: [runner]
     depends_on:
-      init: {condition: service_completed_successfully}
+      storage: {condition: service_healthy}
     networks: [media]
     mem_limit: 1024m
     cpus: 2
@@ -128,7 +139,7 @@ services:
     cap_drop: [ALL]
     mem_limit: 96m
     depends_on:
-      init: {condition: service_completed_successfully}
+      storage: {condition: service_healthy}
     volumes:
       - "@ROOT@/platform/state:/state:ro"
       - "@ROOT@/apps/babyvideo/incoming:/inbox:ro"
