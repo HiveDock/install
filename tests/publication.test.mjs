@@ -5,7 +5,8 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { canonical } from '../install.mjs'
-import { authenticate, checkIndex, checkManifest, repositories, verifyFiles } from '../scripts/publish-images.mjs'
+import { execFileSync } from 'node:child_process'
+import { authenticate, configDigest, checkIndex, checkManifest, repositories, verifyFiles } from '../scripts/publish-images.mjs'
 
 const tag='v3.1.0-app.1.0.0'
 const digest = s=>'sha256:'+createHash('sha256').update(s).digest('hex')
@@ -52,4 +53,16 @@ test('an index must contain both expected Linux digests',()=>{
   assert.throws(()=>checkIndex({manifests:manifests.slice(0,1)},archives))
   manifests[0].digest=archives.arm64
   assert.throws(()=>checkIndex({manifests},archives))
+})
+test('config digest is taken from the archive, independent of the local engine image ID',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ghcr-config-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const bytes='{"os":"linux","architecture":"arm64"}\n'
+  const Config=digest(bytes).slice(7)+'.json'
+  writeFileSync(join(dir,Config),bytes)
+  const file=join(dir,'example.tar')
+  execFileSync('tar',['-cf',file,'-C',dir,Config])
+  assert.equal(configDigest(file,{Config},'arm64'),digest(bytes))
+  assert.throws(()=>configDigest(file,{Config},'amd64'))
+  assert.throws(()=>configDigest(file,{Config:'../'+Config},'arm64'))
 })

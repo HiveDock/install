@@ -48,6 +48,19 @@ export function checkManifest(entries, refs) {
   assert.deepEqual(tags.sort(), [...refs,'postgres:16-alpine'].sort())
 }
 
+// Containerd may expose the index or manifest as .Id. The registry's
+// manifest.config.digest always hashes the exact configuration bytes.
+export function configDigest(file, entry, arch) {
+  assert.match(entry.Config, /^(?:blobs\/sha256\/[0-9a-f]{64}|[0-9a-f]{64}\.json)$/)
+  const raw = execFileSync('tar',['-xOf',file,entry.Config],{maxBuffer:8*1024*1024})
+  const config = JSON.parse(raw)
+  assert.equal(config.os,'linux')
+  assert.equal(config.architecture,arch)
+  const sha = createHash('sha256').update(raw).digest('hex')
+  assert(entry.Config==='blobs/sha256/'+sha || entry.Config===sha+'.json')
+  return 'sha256:'+sha
+}
+
 function run(command,...args) {
   return execFileSync(command,args,{encoding:'utf8', maxBuffer:8*1024*1024}).trim()
 }
@@ -74,15 +87,14 @@ async function publish(directory, tag, archives) {
     const file = join(directory,'hivedock-'+arch+'.tar')
     const entries = JSON.parse(run('tar','-xOf',file,'manifest.json'))
     checkManifest(entries, refs)
-    docker('load','--input',file)
+    docker('load','--platform','linux/'+arch,'--input',file)
     ids[arch] = {}
     for (const ref of refs) {
       const [image] = JSON.parse(docker('image','inspect',ref))
       assert.equal(image.Os,'linux')
       assert.equal(image.Architecture,arch)
-      assert.match(image.Id,digest)
-      ids[arch][ref] = image.Id
-      docker('tag',image.Id,ref+'-'+arch)
+      ids[arch][ref] = configDigest(file, entries.find(e=>e.RepoTags[0]===ref), arch)
+      docker('tag',ref,ref+'-'+arch)
     }
   }
   // A retry may reuse an identical digest, never replace another release.
@@ -94,18 +106,18 @@ async function publish(directory, tag, archives) {
       let manifest = inspect(dest)
       if (!manifest) {
         assert(!current, 'Cannot repair an existing release automatically')
-        docker('push',dest)
+        docker('push','--platform','linux/'+arch,dest)
         manifest = inspect(dest)
       }
       assert.equal(manifest.config.digest,ids[arch][ref], 'Remote image differs: '+dest)
       const summary = docker('buildx','imagetools','inspect',dest)
       const sha = summary.match(/^Digest:\s+(sha256:[a-f0-9]{64})$/m)?.[1]
       assert.match(sha,digest)
-      assert.equal(inspect(ref.split(':')[0]+'@'+sha).config.digest,ids[arch][ref])
+      assert.equal(inspect(ref.slice(0,ref.lastIndexOf(':'))+'@'+sha).config.digest,ids[arch][ref])
       children[arch] = sha
     }
     if (!current) docker('buildx','imagetools','create','-t',ref,
-      ...arches.map(arch=>ref.split(':')[0]+'@'+children[arch]))
+      ...arches.map(arch=>ref.slice(0,ref.lastIndexOf(':'))+'@'+children[arch]))
     checkIndex(inspect(ref),children)
     console.log('Verified linux/arm64 + linux/amd64',ref)
   }
