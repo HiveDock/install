@@ -58,7 +58,7 @@ jobs:
         run: |
           mkdir -m 700 "$DOCKER_CONFIG"
           printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      - name: Verify both archives and publish four multi-platform images
+      - name: Verify both archives and publish five multi-platform images
         if: env.TAG != ''
         run: node scripts/publish-images.mjs publish "$TAG" "$RUNNER_TEMP/input"
       - name: Sign out

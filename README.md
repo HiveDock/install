@@ -35,4 +35,4 @@
 
 ## 镜像发布
 
-[GitHub Actions](https://github.com/HiveDock/install/actions/workflows/publish-images.yml) 在预发行版首次公开时校验签名和两种架构的离线归档，自动推送蜂巢的四个多架构镜像。预发行版只供验证。安装请以安装页验签通过的正式版为准。普通用户无需运行工作流或提供 GitHub 凭据。
+[GitHub Actions](https://github.com/HiveDock/install/actions/workflows/publish-images.yml) 在预发行版首次公开时校验签名和两种架构的离线归档，自动推送蜂巢的四个多架构镜像及同版本 PostgreSQL 16 Alpine 镜像。在线安装只需访问 GHCR。离线归档保留 PostgreSQL 官方标签。预发行版只供验证。安装请以安装页验签通过的正式版为准。普通用户无需运行工作流或提供 GitHub 凭据。

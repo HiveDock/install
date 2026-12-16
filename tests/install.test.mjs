@@ -67,3 +67,10 @@ test('公开预览需显式选择，禁止跨通道和用更新清单安装',asy
   await assert.rejects(verify(await sign({...preview,kind:'app-update'}),pub,'preview'))
   assert.deepEqual(await verify(message,pub,'preview'),preview)
 })
+
+test('PostgreSQL 在线使用签名镜像，离线使用归档原标签',()=>{
+  const mirror={...doc,images:{...images,POSTGRES:'ghcr.io/hivedock/postgres:3.1.3-app.1.0.3@sha256:'+'a'.repeat(64)}}
+  const args=[mirror,'192.168.1.2','/volume1/HD','8643']
+  assert.ok(render(...args).includes(mirror.images.POSTGRES))
+  assert.ok(render(...args,true).includes('image: "postgres:16-alpine"'))
+})

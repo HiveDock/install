@@ -40,6 +40,13 @@ export function repositories(tag) {
   const stamp = tagVersion(tag)
   return roles.map(role => 'ghcr.io/hivedock/'+role+':'+stamp)
 }
+// Keep the upstream offline name. Online users only need GHCR.
+export function publishTargets(tag) {
+  const pairs = repositories(tag).map(name=>[name,name])
+  pairs.push(['postgres:16-alpine','ghcr.io/hivedock/postgres:'+tagVersion(tag)])
+  return pairs
+}
+
 export function checkManifest(entries, refs) {
   const tags = entries.map(({RepoTags}) => {
     assert.equal(RepoTags.length, 1)
@@ -82,6 +89,7 @@ export function checkIndex(index, children) {
 async function publish(directory, tag, archives) {
   await verifyFiles(directory,archives)
   const refs = repositories(tag)
+  const targets = publishTargets(tag)
   const ids = {}
   for (const arch of arches) {
     const file = join(directory,'hivedock-'+arch+'.tar')
@@ -89,16 +97,16 @@ async function publish(directory, tag, archives) {
     checkManifest(entries, refs)
     docker('load','--platform','linux/'+arch,'--input',file)
     ids[arch] = {}
-    for (const ref of refs) {
-      const [image] = JSON.parse(docker('image','inspect',ref))
+    for (const [local,ref] of targets) {
+      const [image] = JSON.parse(docker('image','inspect',local))
       assert.equal(image.Os,'linux')
       assert.equal(image.Architecture,arch)
-      ids[arch][ref] = configDigest(file, entries.find(e=>e.RepoTags[0]===ref), arch)
-      docker('tag',ref,ref+'-'+arch)
+      ids[arch][ref] = configDigest(file, entries.find(e=>e.RepoTags[0]===local), arch)
+      docker('tag',local,ref+'-'+arch)
     }
   }
   // A retry may reuse an identical digest, never replace another release.
-  for (const ref of refs) {
+  for (const [,ref] of targets) {
     const children = {}
     const current = inspect(ref)
     for (const arch of arches) {

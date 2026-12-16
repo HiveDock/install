@@ -31,7 +31,7 @@ export function render(doc, ip, root, port='8643', offline=false) {
     let image=doc.images[name]
     if (image.includes(':latest@') || !/^(ghcr\.io\/hivedock\/[a-z-]+|postgres):[a-zA-Z0-9._-]+@sha256:[a-f0-9]{64}$/.test(image))
       throw Error('镜像未固定摘要')
-    if (offline) image=image.split('@')[0]
+    if (offline) image=name==='POSTGRES' && image.startsWith('ghcr.io/hivedock/postgres:') ? 'postgres:16-alpine' : image.split('@')[0]
     text=text.replaceAll('@'+name+'@',image)
   }
   if (offline) text=text.replace('x-common: &base','x-common: &base\n  pull_policy: never')

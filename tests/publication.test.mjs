@@ -66,3 +66,12 @@ test('config digest is taken from the archive, independent of the local engine i
   assert.throws(()=>configDigest(file,{Config},'amd64'))
   assert.throws(()=>configDigest(file,{Config:'../'+Config},'arm64'))
 })
+
+test('publish only the verified upstream PostgreSQL in addition to the four platform roles',async()=>{
+  const {publishTargets}=await import('../scripts/publish-images.mjs')
+  const pairs=publishTargets(tag)
+  assert.equal(pairs.length,5)
+  assert.deepEqual(pairs[4],['postgres:16-alpine','ghcr.io/hivedock/postgres:3.1.0-app.1.0.0'])
+  assert.equal(new Set(pairs.map(([,ref])=>ref)).size,5)
+  assert.throws(()=>publishTargets('latest'))
+})
