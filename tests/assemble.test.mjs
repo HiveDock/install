@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {rebuild} from '../scripts/assemble.mjs'
+import {rebuild,blobSource} from '../scripts/assemble.mjs'
 
 const buf=s=>Buffer.from(s)
 const sha=s=>createHash('sha256').update(s).digest('hex')
@@ -19,4 +19,22 @@ test('invalid offsets, repository names and digest syntax fail before any networ
   for(const gap of [[4,1,sha('x'),'python'],[1,-1,sha('x'),'python'],[1,1,sha('x'),'other'],[1,1,'bad','python'],valid])
     await assert.rejects(rebuild(buf('a'),[valid,gap],get))
   assert.equal(calls,0)
+})
+
+test('only anonymous pull from named public repositories and verified blob digests',async()=>{
+  for (const name of ['core','media']) {
+    const path='hivedock/'+name
+    const {auth,url}=blobSource(path,sha('test'))
+    assert.equal(auth.origin,'https://ghcr.io')
+    assert.equal(auth.searchParams.get('service'),'ghcr.io')
+    assert.equal(auth.searchParams.get('scope'),'repository:'+path+':pull')
+    assert.equal(url,'https://ghcr.io/v2/'+path+'/blobs/sha256:'+sha('test'))
+    const gaps=[[0,4,sha('test'),path]]
+    assert.deepEqual(await rebuild(buf('!'),gaps,async()=>buf('test')),buf('test!'))
+    await assert.rejects(rebuild(buf('!'),gaps,async()=>buf('fail')))
+  }
+  for (const target of ['hivedock/other','hivedock/media?','other/core','../core',null])
+    assert.throws(()=>blobSource(target,sha('test')))
+  assert.throws(()=>blobSource('hivedock/core','bad-digest'))
+  assert.equal(blobSource('python',sha('test')).auth.searchParams.get('scope'),'repository:library/python:pull')
 })

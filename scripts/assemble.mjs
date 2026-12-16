@@ -1,5 +1,5 @@
 // Reconstruct the original signed tar bytes in a draft. No image is executed.
-// Missing regions are immutable blobs from three official Docker Hub images.
+// Reuse only hash-verified public dependencies from Docker Hub or HiveDock GHCR.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync, readdirSync, writeFileSync, statSync} from 'node:fs'
@@ -8,13 +8,22 @@ import {authenticate, verifyFiles} from './publish-images.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const limit = 1024 * 1024 * 1024
+export function blobSource(repo,sha) {
+  assert(typeof sha==='string' && /^[a-f0-9]{64}$/.test(sha))
+  const hive = ['hivedock/core','hivedock/media'].includes(repo)
+  assert(hive || ['caddy','postgres','python'].includes(repo))
+  const path=hive ? repo : 'library/'+repo
+  const service=hive ? 'ghcr.io' : 'registry.docker.io'
+  const auth = new URL(hive ? 'https://ghcr.io/token' : 'https://auth.docker.io/token')
+  auth.search = new URLSearchParams({service,scope:'repository:'+path+':pull'})
+  const host = hive ? 'ghcr.io' : 'registry-1.docker.io'
+  return {auth, url:'https://'+host+'/v2/'+path+'/blobs/sha256:'+sha}
+}
 async function fetchBlob(repo, sha, size) {
-  const auth = new URL('https://auth.docker.io/token')
-  auth.search = new URLSearchParams({service:'registry.docker.io',scope:'repository:library/'+repo+':pull'})
+  const {auth,url}=blobSource(repo,sha)
   const grant = await fetch(auth, {signal:AbortSignal.timeout(30000)})
   assert(grant.ok, 'Docker Hub grant unavailable')
   const {token} = await grant.json()
-  const url = 'https://registry-1.docker.io/v2/library/'+repo+'/blobs/sha256:'+sha
   const response = await fetch(url,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(120000)})
   assert(response.ok, 'Upstream blob unavailable: '+repo+' '+response.status)
   const bytes = Buffer.alloc(size)
@@ -33,8 +42,7 @@ export async function rebuild(parts, gaps, get=fetchBlob) {
   for(const [offset,size,sha,repo] of gaps) {
     assert(Number.isSafeInteger(offset) && offset>=cursor && offset<=total)
     assert(Number.isSafeInteger(size) && size>0 && size<=256*1024*1024)
-    assert(typeof sha==='string' && /^[a-f0-9]{64}$/.test(sha))
-    assert(['caddy','postgres','python'].includes(repo))
+    blobSource(repo,sha)
     cursor=offset+size
     total+=size
   }
